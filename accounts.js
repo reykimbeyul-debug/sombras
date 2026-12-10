@@ -19,6 +19,15 @@ async function init() {
     games INT NOT NULL DEFAULT 0, best INT NOT NULL DEFAULT 0, bw INT NOT NULL DEFAULT 0,
     created BIGINT NOT NULL)`);
   await pool.query('CREATE INDEX IF NOT EXISTS users_kills ON users (kills DESC)');
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS uid INT');
+  const hasUid = await pool.query('SELECT COUNT(*)::int AS n FROM users WHERE uid IS NOT NULL');
+  if (hasUid.rows[0].n === 0) {
+    // primera vez: el propietario recibe el 1 y las demás cuentas siguen por orden de creación
+    await pool.query(`UPDATE users u SET uid = s.rn FROM (SELECT name_lc, ROW_NUMBER() OVER (ORDER BY (name_lc = ANY($1::text[])) DESC, created ASC) AS rn FROM users) s WHERE u.name_lc = s.name_lc`, [OWNERS]);
+  }
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS users_uid ON users (uid)');
+  await pool.query('CREATE SEQUENCE IF NOT EXISTS users_uid_seq');
+  await pool.query(`SELECT setval('users_uid_seq', GREATEST(m,1), m>0) FROM (SELECT COALESCE(MAX(uid),0) AS m FROM users) t`);
   await pool.query(`CREATE TABLE IF NOT EXISTS clans (id SERIAL PRIMARY KEY, name TEXT NOT NULL, name_lc TEXT UNIQUE NOT NULL,
     tag TEXT NOT NULL, leader TEXT NOT NULL, created BIGINT NOT NULL)`);
   await pool.query(`CREATE TABLE IF NOT EXISTS clan_members (name_lc TEXT PRIMARY KEY,
@@ -42,7 +51,7 @@ async function clanView(id, me) {
   return { id: r.id, name: r.name, tag: r.tag, leader: r.leader, members: r.members, kills: r.kills, roster: roster.rows, me: me.name === r.leader };
 }
 function publicUser(r) {
-  return { n: r.name, kills: r.kills, pts: r.pts, rounds: r.rounds, games: r.games, best: r.best, bw: r.bw, verified: OWNERS.includes(r.name_lc) };
+  return { uid: String(r.uid || 0).padStart(8, '0'), n: r.name, kills: r.kills, pts: r.pts, rounds: r.rounds, games: r.games, best: r.best, bw: r.bw, verified: OWNERS.includes(r.name_lc) };
 }
 function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' });
@@ -71,10 +80,11 @@ async function handle(req, res) {
       const b = await readBody(req);
       const name = String(b.name || '').trim(), pw = String(b.pw || '');
       if (!NAME_RE.test(name)) { send(res, 400, { err: 'Usuario de 3 a 16 caracteres: letras, números, espacios, _ . -' }); return true; }
+      if (OWNERS.includes(name.toLowerCase())) { send(res, 403, { err: 'Ese nombre está reservado.' }); return true; }
       if (pw.length < 4 || pw.length > 32) { send(res, 400, { err: 'La contraseña debe tener de 4 a 32 caracteres.' }); return true; }
       const key = name.toLowerCase(), salt = crypto.randomBytes(16).toString('hex'), token = crypto.randomBytes(24).toString('hex');
       const q = await pool.query(
-        'INSERT INTO users (name_lc, name, salt, hash, token, created) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (name_lc) DO NOTHING RETURNING *',
+        'INSERT INTO users (name_lc, name, salt, hash, token, created, uid) VALUES ($1,$2,$3,$4,$5,$6,nextval(\'users_uid_seq\')) ON CONFLICT (name_lc) DO NOTHING RETURNING *',
         [key, name, salt, hashPw(pw, salt), token, Date.now()]);
       if (!q.rows.length) { send(res, 409, { err: 'Ese usuario ya existe.' }); return true; }
       send(res, 200, { token, user: publicUser(q.rows[0]) });
@@ -86,9 +96,9 @@ async function handle(req, res) {
       const q = await pool.query('SELECT * FROM users WHERE name_lc=$1', [key]);
       const r = q.rows[0];
       if (!r || hashPw(pw, r.salt) !== r.hash) { send(res, 401, { err: 'Usuario o contraseña incorrectos.' }); return true; }
-      const token = crypto.randomBytes(24).toString('hex');
-      await pool.query('UPDATE users SET token=$1 WHERE name_lc=$2', [token, key]);
-      send(res, 200, { token, user: publicUser(r) });
+      const fresh = crypto.randomBytes(24).toString('hex');
+      const t = await pool.query('UPDATE users SET token=COALESCE(token,$1) WHERE name_lc=$2 RETURNING token', [fresh, key]);
+      send(res, 200, { token: t.rows[0].token, user: publicUser(r) });
       return true;
     }
     if (url.pathname === '/api/sync' && req.method === 'POST') {
