@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>CLONE XIT — Supervivencia Zombi</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/three.module.min.js",
+        "three/addons/": "/vendor/three-examples/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D canvas is appended here by game.js -->
+  <div id="scene"></div>
+
+  <!-- UI layers: menú principal y paneles funcionales -->
+  <div id="ui" class="hidden">
+    <!-- Menú principal -->
+    <div id="panel-menu" class="panel">
+      <h2>CLONE XIT</h2>
+      <div class="menu-grid">
+        <button class="mbtn primary" id="btn-play"><span class="ico">▶</span>JUGAR</button>
+        <button class="mbtn" id="btn-inventory"><span class="ico">🎒</span>INVENTARIO</button>
+        <button class="mbtn" id="btn-maps"><span class="ico">🗺️</span>MAPAS</button>
+        <button class="mbtn" id="btn-characters"><span class="ico">👤</span>PERSONAJES</button>
+        <button class="mbtn" id="btn-shop"><span class="ico">💰</span>TIENDA</button>
+        <button class="mbtn" id="btn-profile"><span class="ico">📊</span>PERFIL</button>
+        <button class="mbtn" id="btn-settings"><span class="ico">⚙️</span>AJUSTES</button>
+        <button class="mbtn" id="btn-friends"><span class="ico">👥</span>AMIGOS</button>
+        <button class="mbtn" id="btn-help"><span class="ico">❓</span>AYUDA</button>
+      </div>
+      <div class="session-tag" id="menu-session">Sesión: <b id="menu-session-user">Invitado</b></div>
+    </div>
+
+    <!-- Panel: Inventario / Arsenal -->
+    <div id="panel-inventory" class="panel hidden">
+      <h2>INVENTARIO</h2>
+      <div class="inv-grid" id="inventory-slots"></div>
+      <div class="row">
+        <label>Arma equipada</label>
+        <div class="val" id="inv-equipped">Pistola</div>
+      </div>
+      <button class="btn wide" id="inv-back">VOLVER</button>
+    </div>
+
+    <!-- Panel: Mapas -->
+    <div id="panel-maps" class="panel hidden">
+      <h2>SELECCIONAR MAPA</h2>
+      <div class="cards" id="maps-cards"></div>
+      <button class="btn wide" id="maps-back">VOLVER</button>
+    </div>
+
+    <!-- Panel: Personajes -->
+    <div id="panel-characters" class="panel hidden">
+      <h2>PERSONAJES</h2>
+      <div class="cards" id="characters-cards"></div>
+      <button class="btn wide" id="characters-back">VOLVER</button>
+    </div>
+
+    <!-- Panel: Tienda -->
+    <div id="panel-shop" class="panel hidden">
+      <h2>TIENDA</h2>
+      <div class="cards" id="shop-cards"></div>
+      <div class="row">
+        <label>Monedas</label>
+        <div class="val" id="shop-coins">0</div>
+      </div>
+      <button class="btn wide" id="shop-back">VOLVER</button>
+    </div>
+
+    <!-- Panel: Perfil -->
+    <div id="panel-profile" class="panel hidden">
+      <h2>PERFIL</h2>
+      <div class="row"><label>Puntuación</label><div class="val" id="profile-score">0</div></div>
+      <div class="row"><label>Zombis eliminados</label><div class="val" id="profile-kills">0</div></div>
+      <div class="row"><label>Monedas</label><div class="val" id="profile-coins">0</div></div>
+      <button class="btn wide" id="profile-back">VOLVER</button>
+    </div>
+
+    <!-- Panel: Ajustes -->
+    <div id="panel-settings" class="panel hidden">
+      <h2>AJUSTES</h2>
+      <div class="row"><label>Música</label><input type="range" id="set-music" min="0" max="100" value="70"><div class="val" id="set-music-val">70%</div></div>
+      <div class="row"><label>SFX</label><input type="range" id="set-sfx" min="0" max="100" value="80"><div class="val" id="set-sfx-val">80%</div></div>
+      <div class="row"><label>Sensibilidad</label><input type="range" id="set-sens" min="1" max="5" value="3"><div class="val" id="set-sens-val">3</div></div>
+      <div class="row"><label>Gráficos</label><div class="seg"><button class="seg button on" id="set-gfx-low">Bajo</button><button class="seg button" id="set-gfx-med">Medio</button><button class="seg button" id="set-gfx-high">Alto</button></div></div>
+      <button class="btn wide red" id="settings-back">VOLVER</button>
+    </div>
+
+    <!-- Panel: Amigos -->
+    <div id="panel-friends" class="panel hidden">
+      <h2>AMIGOS</h2>
+      <div class="row"><label>Código de sala</label><div class="val" id="friends-room">LOBBY</div></div>
+      <button class="btn wide" id="friends-copy">COPIAR CÓDIGO</button>
+      <button class="btn wide" id="friends-back">VOLVER</button>
+    </div>
+
+    <!-- Panel: Ayuda -->
+    <div id="panel-help" class="panel hidden">
+      <h2>AYUDA</h2>
+      <div style="line-height:1.8; font-size:13px; color:#c9ccd1;">
+        <p>CLONE XIT — Supervivencia Zombi</p>
+        <p>• Usa el joystick izquierdo para moverte.</p>
+        <p>• Arrastra a la derecha para mirar y disparar.</p>
+        <p>• Toca FUEGO para disparar, CORRER para huir y SALTAR para esquivar.</p>
+        <p>• Recoge munición, botiquines y monedas en el mapa.</p>
+        <p>• Comparte el código de sala para jugar con amigos.</p>
+      </div>
+      <button class="btn wide" id="help-back">VOLVER</button>
+    </div>
+  </div>
+  <div id="hud" class="hidden">
+    <div id="wave-banner" class="hidden">
+      <span id="wave-banner-text">OLEADA <b id="wave-banner-num">1</b></span>
+      <span class="sub" id="wave-banner-sub">Sobrevive</span>
+    </div>
+    <div id="hud-top" class="hud-top">
+      <div id="wave-info"><div class="n">Oleada <b id="wave-num">1</b></div><div class="sub" id="wave-timer"></div></div>
+      <div id="room-box"><b id="room-code">LOBBY</b><div class="share"><button id="btn-share-room">COPIAR</button></div></div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="interact-prompt" class="hidden"><b>E</b> RECOGER</div>
+    <div id="dmg-vignette"></div>
+    <div id="hud-bottom" class="hud-bottom">
+      <div id="hp-wrap"><div id="hp-bar"><div id="hp-fill"></div></div><div id="hp-text">100</div></div>
+      <div id="ammo-box"><div class="w" id="ammo-weapon">PISTOLA</div><div class="a" id="ammo-count">150</div></div>
+      <div id="score-box"><b id="score-val">0</b> pts</div>
+    </div>
+    <div id="death-screen" class="hidden">
+      <h2>MUERTE</h2>
+      <p id="death-text">Has caído ante los no-muertos.</p>
+      <button class="btn red wide" id="btn-respawn">RESUCITAR</button>
+    </div>
+  </div>
+  <div id="touch" class="hidden"></div>
+  <div id="toast"></div>
+
+  <!-- Tu interfaz de inicio de sesión, TAL CUAL (no modificar) -->
+  <script src="clonexit-intro.js"></script>
+  <script>
+    window.__cxIntro = ClonexitIntro.start({
+      skipIfSession: true,
+      fpsCap: 30,
+      onAuthenticated: function (session) {
+        window.__cxSession = session;
+        document.dispatchEvent(new CustomEvent('cx-auth', { detail: session }));
+      },
+    });
+    // Botón atrás de Android: si la intro tiene un formulario abierto, la gestiona;
+    // si no, se la pasa al juego (cerrar panel / pausar).
+    window.addEventListener('popstate', function () {
+      if (window.__cxIntro && window.__cxIntro.handleBack && window.__cxIntro.handleBack()) return;
+      if (window.__cxOnBack && window.__cxOnBack()) return;
+    });
+  </script>
+
+  <!-- Capa de red (script clásico, global Net) -->
+  <script src="net.js"></script>
+
+  <!-- Juego (módulo ES: import * as THREE from 'three' funciona gracias al import map) -->
+  <script type="module" src="game.js"></script>
+</body>
+</html>
