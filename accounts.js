@@ -101,6 +101,18 @@ async function handle(req, res) {
       send(res, 200, { token: t.rows[0].token, user: publicUser(r) });
       return true;
     }
+    if (url.pathname === '/api/password' && req.method === 'POST') {
+      const b = await readBody(req);
+      const me = await userByToken(String(b.token || ''));
+      if (!me) { send(res, 401, { err: 'Sesión caducada: vuelve a iniciar sesión.' }); return true; }
+      if (hashPw(String(b.old || ''), me.salt) !== me.hash) { send(res, 401, { err: 'La contraseña actual no es correcta.' }); return true; }
+      const npw = String(b.pw || '');
+      if (npw.length < 4 || npw.length > 32) { send(res, 400, { err: 'La contraseña debe tener de 4 a 32 caracteres.' }); return true; }
+      const salt = crypto.randomBytes(16).toString('hex');
+      await pool.query('UPDATE users SET salt=$1, hash=$2 WHERE name_lc=$3', [salt, hashPw(npw, salt), me.name_lc]);
+      send(res, 200, { ok: true });
+      return true;
+    }
     if (url.pathname === '/api/sync' && req.method === 'POST') {
       const b = await readBody(req), d = b.d || {};
       const q = await pool.query(
