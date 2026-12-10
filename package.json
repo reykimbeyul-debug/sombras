@@ -4,13 +4,14 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node -r ./cuentas-hook.js server.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "three": "^0.180.0",
-    "ws": "^8.23.2"
+    "ws": "^8.23.2",
+    "pg": "^8.13.0"
   }
 }
